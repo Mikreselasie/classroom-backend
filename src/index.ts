@@ -1,15 +1,53 @@
-import express from 'express';
+import { eq } from 'drizzle-orm';
+import { db } from './db';
+import { demoUsers } from './schema';
 
-const app = express();
-const PORT = 8000;
+async function main() {
+  try {
+    console.log('Performing CRUD operations...');
 
-app.use(express.json());
+    // CREATE
+    const [newUser] = await db
+      .insert(demoUsers)
+      .values({ name: 'Admin User', email: 'admin@example.com' })
+      .returning();
 
+    if (!newUser) {
+      throw new Error('Failed to create user');
+    }
 
-app.get('/' , (req,res) => {
-    res.send("Hello THERE");
-})
+    console.log('✅ CREATE:', newUser);
 
-app.listen(PORT, () =>{
-    console.log(`Server running at http://localhost:${PORT}`)
-})
+    // READ
+    const foundUser = await db
+      .select()
+      .from(demoUsers)
+      .where(eq(demoUsers.id, newUser.id));
+
+    console.log('✅ READ:', foundUser[0]);
+
+    // UPDATE
+    const [updatedUser] = await db
+      .update(demoUsers)
+      .set({ name: 'Super Admin' })
+      .where(eq(demoUsers.id, newUser.id))
+      .returning();
+
+    if (!updatedUser) {
+      throw new Error('Failed to update user');
+    }
+
+    console.log('✅ UPDATE:', updatedUser);
+
+    // DELETE
+    await db.delete(demoUsers).where(eq(demoUsers.id, newUser.id));
+
+    console.log('✅ DELETE: User removed');
+    console.log('\nCRUD operations completed successfully.');
+  } catch (error) {
+    console.error('❌ Error:', error);
+    process.exit(1);
+  }
+}
+
+main();
